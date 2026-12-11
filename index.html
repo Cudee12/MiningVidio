@@ -1,0 +1,1968 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>⛏️ Майнинговая ферма</title>
+<style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    :root {
+        --safe-top: env(safe-area-inset-top, 0px);
+        --safe-bottom: env(safe-area-inset-bottom, 0px);
+    }
+
+    html, body {
+        max-width: 100%;
+        background-color: #090a0f;   /* тёмный фон вместо белых полос при прокрутке */
+        overscroll-behavior: none;   /* убирает эффект резинки на телефоне */
+    }
+
+    body {
+        min-height: 100dvh;
+        font-family: 'Segoe UI', Tahoma, sans-serif;
+        color: #e8eaf0;
+        background: radial-gradient(ellipse at 20% 0%, #1b2735 0%, #090a0f 70%),
+                    radial-gradient(ellipse at 80% 100%, #16202e 0%, #050608 80%);
+        background-attachment: fixed;
+        overflow-x: hidden;
+    }
+
+    button {
+        font-family: inherit;
+        cursor: pointer;
+        border: none;
+        touch-action: manipulation;
+        -webkit-tap-highlight-color: transparent;
+    }
+
+    input {
+        font-family: inherit;
+        outline: none;
+    }
+
+    /* ===== ЭКРАНЫ ===== */
+    .screen { display: none; min-height: 100dvh; }
+    .screen.active { display: flex; flex-direction: column; align-items: center; }
+
+    /* ===== ЭКРАН АВТОРИЗАЦИИ ===== */
+    #authScreen {
+        justify-content: center;
+        padding: 20px 16px;
+        padding-top: calc(20px + var(--safe-top));
+        padding-bottom: calc(20px + var(--safe-bottom));
+        position: relative;
+    }
+
+    .authBox {
+        position: relative;
+        z-index: 1;
+        width: min(400px, 94vw);
+        background: linear-gradient(160deg, rgba(40,52,70,.9), rgba(22,30,44,.95));
+        border: 1px solid rgba(120,180,255,.25);
+        border-radius: 22px;
+        padding: 28px 26px;
+        box-shadow: 0 20px 60px rgba(0,0,0,.55);
+    }
+
+    .authLogo {
+        text-align: center;
+        font-size: clamp(1.4rem, 6vw, 2.2rem);
+        font-weight: 900;
+        letter-spacing: 1px;
+        background: linear-gradient(135deg, #ffd700, #ff8c00, #ffd700);
+        -webkit-background-clip: text;
+        background-clip: text;
+        color: transparent;
+        filter: drop-shadow(0 3px 12px rgba(255,180,0,.35));
+        margin-bottom: 6px;
+    }
+
+    .authSub {
+        text-align: center;
+        opacity: .7;
+        font-size: .9rem;
+        margin-bottom: 22px;
+    }
+
+    .authTabs {
+        display: flex;
+        gap: 8px;
+        margin-bottom: 18px;
+    }
+
+    .authTab {
+        flex: 1;
+        padding: 12px 10px;
+        border-radius: 12px;
+        background: rgba(255,255,255,.08);
+        color: #cfd8ea;
+        font-weight: bold;
+        border: 1px solid transparent;
+    }
+
+    .authTab.active {
+        background: linear-gradient(135deg, #2d5a8e, #1b3a5c);
+        border-color: rgba(120,180,255,.4);
+        color: #fff;
+    }
+
+    .authField { margin-bottom: 14px; }
+
+    .authField label {
+        display: block;
+        font-size: .85rem;
+        opacity: .75;
+        margin-bottom: 5px;
+    }
+
+    .authField input {
+        width: 100%;
+        padding: 12px 14px;
+        border-radius: 12px;
+        border: 1px solid rgba(120,180,255,.3);
+        background: rgba(0,0,0,.3);
+        color: #fff;
+        font-size: 16px;   /* 16px, чтобы iOS не приближал экран при вводе */
+        transition: border-color .2s;
+    }
+
+    .authField input:focus { border-color: #7ec8ff; }
+
+    .authConfirmField { display: none; }
+    .authConfirmField.visible { display: block; }
+
+    .authBtn {
+        width: 100%;
+        padding: 15px;
+        font-size: 1.1rem;
+        font-weight: bold;
+        border-radius: 12px;
+        background: linear-gradient(135deg, #f7971e, #d4520a);
+        color: #fff;
+        margin-top: 6px;
+        transition: transform .15s;
+    }
+
+    .authBtn:hover { transform: scale(1.02); }
+    .authBtn:active { transform: scale(.97); }
+
+    .guestLink {
+        display: block;
+        width: 100%;
+        text-align: center;
+        margin-top: 12px;
+        padding: 10px;
+        background: none;
+        color: rgba(207,216,234,.7);
+        font-size: .95rem;
+        text-decoration: underline;
+    }
+
+    .authError {
+        min-height: 20px;
+        font-size: .85rem;
+        color: #ff8a80;
+        margin: 6px 0 2px;
+        text-align: center;
+    }
+
+    /* ===== ГЛАВНОЕ МЕНЮ ===== */
+    #menuScreen {
+        justify-content: center;
+        text-align: center;
+        padding: 30px 16px;
+        padding-top: calc(30px + var(--safe-top));
+        padding-bottom: calc(30px + var(--safe-bottom));
+        position: relative;
+    }
+
+    .star {
+        position: fixed;
+        background: #fff;
+        border-radius: 50%;
+        animation: twinkle 3s ease-in-out infinite;
+        pointer-events: none;
+        z-index: 0;
+    }
+
+    @keyframes twinkle {
+        0%, 100% { opacity: .15; }
+        50%      { opacity: .9; }
+    }
+
+    .gameLogo {
+        position: relative;
+        z-index: 1;
+        font-size: clamp(1.8rem, 8vw, 3.6rem);
+        font-weight: 900;
+        letter-spacing: 2px;
+        background: linear-gradient(135deg, #ffd700, #ff8c00, #ffd700);
+        -webkit-background-clip: text;
+        background-clip: text;
+        color: transparent;
+        filter: drop-shadow(0 4px 20px rgba(255,180,0,.35));
+        margin-bottom: 8px;
+    }
+
+    .playerGreet {
+        position: relative;
+        z-index: 1;
+        opacity: .8;
+        margin-bottom: 6px;
+        font-size: 1rem;
+        max-width: 94vw;
+        word-break: break-word;
+    }
+
+    .playerGreet b { color: #7ec8ff; }
+
+    .adminBadge {
+        display: inline-block;
+        margin-left: 6px;
+        padding: 1px 8px;
+        border-radius: 10px;
+        background: rgba(155,89,182,.25);
+        border: 1px solid rgba(155,89,182,.7);
+        color: #c39bd3;
+        font-size: .8rem;
+        font-weight: bold;
+    }
+
+    .gameSub {
+        position: relative;
+        z-index: 1;
+        opacity: .7;
+        margin-bottom: 36px;
+        font-size: 1.05rem;
+        max-width: 94vw;
+    }
+
+    .menuBtn {
+        position: relative;
+        z-index: 1;
+        display: block;
+        width: min(340px, 92vw);
+        margin: 12px 0;
+        padding: 17px 16px;
+        font-size: 1.15rem;
+        font-weight: bold;
+        color: #fff;
+        border-radius: 16px;
+        background: linear-gradient(135deg, #2d5a8e, #1b3a5c);
+        border: 1px solid rgba(120,180,255,.3);
+        box-shadow: 0 6px 22px rgba(0,0,0,.45);
+        transition: transform .15s, box-shadow .15s;
+    }
+
+    .menuBtn:hover {
+        transform: translateY(-3px);
+        box-shadow: 0 10px 28px rgba(45,120,220,.35);
+    }
+
+    .menuBtn.main {
+        background: linear-gradient(135deg, #f7971e, #d4520a);
+        border-color: rgba(255,200,100,.4);
+        font-size: 1.25rem;
+    }
+
+    .menuBtn.logout {
+        background: linear-gradient(135deg, #7b2d8e, #4a1b5c);
+        font-size: 1rem;
+        padding: 13px;
+    }
+
+    .menuBtn.admin {
+        background: linear-gradient(135deg, #8e2d4c, #5c1b30);
+        border-color: rgba(255,120,160,.4);
+    }
+
+    #adminBtn { display: none; }
+    #adminBtn.visible { display: block; }
+
+    .invCount {
+        display: inline-block;
+        min-width: 26px;
+        padding: 2px 8px;
+        margin-left: 6px;
+        border-radius: 12px;
+        background: rgba(255,215,0,.2);
+        border: 1px solid rgba(255,215,0,.5);
+        color: #ffd700;
+        font-size: .95rem;
+    }
+
+    /* ===== ШАПКА ИГРЫ ===== */
+    header {
+        position: sticky;
+        top: 0;
+        z-index: 10;
+        width: 100%;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        flex-wrap: wrap;
+        padding: 10px 12px;
+        padding-top: calc(10px + var(--safe-top));
+        background: rgba(10,14,22,.92);
+        backdrop-filter: blur(8px);
+        -webkit-backdrop-filter: blur(8px);
+        border-bottom: 1px solid rgba(120,180,255,.15);
+    }
+
+    .headerBtns { display: flex; gap: 8px; }
+
+    .backBtn {
+        padding: 10px 14px;
+        border-radius: 10px;
+        background: rgba(255,255,255,.1);
+        color: #fff;
+        font-weight: bold;
+        white-space: nowrap;
+    }
+
+    .backBtn.pulse { animation: headerPulse 1.4s ease infinite; }
+
+    @keyframes headerPulse {
+        0%, 100% { background: rgba(255,255,255,.1); }
+        50%      { background: rgba(255,215,0,.35); }
+    }
+
+    .wallet {
+        font-weight: bold;
+        font-size: 1.05rem;
+        color: #ffd700;
+        white-space: nowrap;
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    /* ===== ФЕРМА ===== */
+    #farmScreen {
+        padding-bottom: calc(30px + var(--safe-bottom));
+    }
+
+    .farmInfo {
+        width: min(760px, 94vw);
+        display: flex;
+        justify-content: center;
+        gap: 8px;
+        flex-wrap: wrap;
+        margin: 14px 0;
+    }
+
+    .infoChip {
+        padding: 9px 16px;
+        border-radius: 20px;
+        background: rgba(255,255,255,.08);
+        border: 1px solid rgba(120,180,255,.2);
+        font-size: .92rem;
+        white-space: nowrap;
+    }
+
+    .infoChip b { color: #7ec8ff; }
+
+    .adminViewBanner {
+        width: min(760px, 94vw);
+        margin-top: 12px;
+        padding: 12px 16px;
+        border-radius: 12px;
+        background: linear-gradient(135deg, rgba(142,45,76,.45), rgba(92,27,48,.6));
+        border: 1px solid rgba(255,120,160,.5);
+        font-size: .95rem;
+        text-align: center;
+    }
+
+    .adminViewBanner b { color: #ffb3c6; }
+
+    .adminExitBtn {
+        margin-top: 10px;
+        padding: 11px 28px;
+        font-size: .95rem;
+        font-weight: bold;
+        border-radius: 12px;
+        background: linear-gradient(135deg, #8e2d4c, #5c1b30);
+        color: #fff;
+    }
+
+    body.viewMode .collectBtn { display: none; }
+
+    .rackArea {
+        width: min(760px, 94vw);
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+    }
+
+    .rack {
+        background: linear-gradient(180deg, rgba(40,52,70,.75), rgba(22,30,44,.85));
+        border: 1px solid rgba(120,180,255,.18);
+        border-radius: 16px;
+        padding: 14px;
+    }
+
+    .rackTitle {
+        font-size: .95rem;
+        font-weight: bold;
+        color: #9fd0ff;
+        margin-bottom: 10px;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 8px;
+    }
+
+    .slots {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+        gap: 10px;
+    }
+
+    .slot {
+        min-height: 96px;
+        border-radius: 12px;
+        border: 2px dashed rgba(120,180,255,.3);
+        background: rgba(255,255,255,.03);
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 4px;
+        padding: 10px 8px;
+        font-size: .85rem;
+        color: rgba(232,234,240,.55);
+        text-align: center;
+        word-break: break-word;
+    }
+
+    .slot.filled {
+        border-style: solid;
+        border-color: rgba(255,215,0,.45);
+        background: linear-gradient(160deg, rgba(255,215,0,.1), rgba(255,140,0,.06));
+        color: #fff;
+        cursor: pointer;
+        transition: border-color .2s;
+    }
+
+    .slot.filled:hover,
+    .slot.filled.showRemove {
+        border-color: rgba(231,76,60,.75);
+    }
+
+    .slot .gpuName { font-weight: bold; font-size: .95rem; }
+    .slot .gpuHash { color: #7ec8ff; font-size: .8rem; }
+    .slot .gpuEarn { color: #7dff9e; font-size: .85rem; font-weight: bold; }
+
+    /* полоска нагрева карты */
+    .heatBar {
+        width: 100%;
+        height: 6px;
+        margin-top: 6px;
+        border-radius: 4px;
+        background: rgba(0,0,0,.45);
+        overflow: hidden;
+        flex-shrink: 0;
+    }
+
+    .heatFill {
+        height: 100%;
+        border-radius: 4px;
+        background: linear-gradient(90deg, #38ef7d, #f7971e);
+        transition: width .5s;
+    }
+
+    /* кнопка «Убрать» — появляется по клику на карту в слоте */
+    .removeBtn {
+        display: none;
+        margin-top: 6px;
+        padding: 8px 16px;
+        border-radius: 10px;
+        font-size: .82rem;
+        font-weight: bold;
+        background: linear-gradient(135deg, #e74c3c, #a93226);
+        color: #fff;
+    }
+
+    .slot.showRemove .removeBtn { display: inline-block; }
+
+    .removeHint {
+        font-size: .72rem;
+        color: rgba(231,76,60,.85);
+        margin-top: 2px;
+    }
+
+    .collectBtn {
+        margin-top: 20px;
+        padding: 17px 44px;
+        font-size: 1.2rem;
+        font-weight: bold;
+        border-radius: 30px;
+        background: linear-gradient(135deg, #38ef7d, #11998e);
+        color: #fff;
+        box-shadow: 0 6px 24px rgba(56,239,125,.35);
+        transition: transform .15s;
+        position: relative;
+        max-width: 92vw;
+    }
+
+    .collectBtn:hover { transform: scale(1.05); }
+    .collectBtn:active { transform: scale(.96); }
+
+    .collectBtn.pulse { animation: collectPulse 1.2s ease infinite; }
+
+    @keyframes collectPulse {
+        0%, 100% { box-shadow: 0 6px 24px rgba(56,239,125,.35); }
+        50%      { box-shadow: 0 6px 34px rgba(56,239,125,.65); }
+    }
+
+    .floatCoin {
+        position: fixed;
+        font-weight: bold;
+        color: #ffd700;
+        pointer-events: none;
+        animation: coinFly 1s ease-out forwards;
+        z-index: 20;
+        font-size: 1.2rem;
+    }
+
+    @keyframes coinFly {
+        0%   { opacity: 1; transform: translateY(0); }
+        100% { opacity: 0; transform: translateY(-70px); }
+    }
+
+    /* ===== МАГАЗИН ===== */
+    #shopScreen { padding-bottom: calc(40px + var(--safe-bottom)); }
+
+    .shopTabs {
+        display: flex;
+        gap: 8px;
+        margin: 16px 0;
+        flex-wrap: wrap;
+        justify-content: center;
+        padding: 0 12px;
+    }
+
+    .tabBtn {
+        padding: 11px 22px;
+        border-radius: 20px;
+        background: rgba(255,255,255,.08);
+        color: #cfd8ea;
+        font-weight: bold;
+        border: 1px solid transparent;
+    }
+
+    .tabBtn.active {
+        background: linear-gradient(135deg, #2d5a8e, #1b3a5c);
+        border-color: rgba(120,180,255,.4);
+        color: #fff;
+    }
+
+    .shopList {
+        width: min(760px, 94vw);
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+    }
+
+    .shopItem {
+        display: flex;
+        align-items: center;
+        gap: 14px;
+        padding: 14px 16px;
+        border-radius: 16px;
+        background: linear-gradient(160deg, rgba(40,52,70,.7), rgba(22,30,44,.85));
+        border: 1px solid rgba(120,180,255,.18);
+    }
+
+    .itemIcon { font-size: 2.4rem; flex-shrink: 0; }
+
+    .itemInfo { flex: 1; min-width: 0; }
+
+    .itemName { font-weight: bold; font-size: 1.05rem; }
+
+    .itemDesc { font-size: .85rem; opacity: .75; margin-top: 3px; }
+
+    .itemStats { font-size: .85rem; color: #7ec8ff; margin-top: 4px; }
+
+    .buyBtn {
+        flex-shrink: 0;
+        padding: 12px 18px;
+        border-radius: 12px;
+        font-weight: bold;
+        background: linear-gradient(135deg, #f7971e, #d4520a);
+        color: #fff;
+        white-space: nowrap;
+        transition: transform .15s;
+    }
+
+    .buyBtn:hover:not(:disabled) { transform: scale(1.06); }
+    .buyBtn:disabled {
+        background: rgba(255,255,255,.12);
+        color: rgba(255,255,255,.4);
+        cursor: not-allowed;
+    }
+
+    .ownedTag {
+        flex-shrink: 0;
+        padding: 12px 18px;
+        border-radius: 12px;
+        font-weight: bold;
+        background: rgba(56,239,125,.18);
+        color: #7dff9e;
+        border: 1px solid rgba(56,239,125,.4);
+        white-space: nowrap;
+    }
+
+    .invHint {
+        font-size: .85rem;
+        color: #ffd700;
+        opacity: .9;
+        margin-top: 4px;
+    }
+
+    /* ===== ИНВЕНТАРЬ ===== */
+    #invScreen { padding-bottom: calc(40px + var(--safe-bottom)); }
+
+    .invItem { cursor: pointer; transition: border-color .2s, transform .1s; }
+
+    .invItem:hover {
+        border-color: rgba(126,200,255,.55);
+    }
+
+    .invItem:active { transform: scale(.99); }
+
+    .installBtn {
+        flex-shrink: 0;
+        padding: 12px 18px;
+        border-radius: 12px;
+        font-weight: bold;
+        background: linear-gradient(135deg, #38ef7d, #11998e);
+        color: #fff;
+        white-space: nowrap;
+        transition: transform .15s;
+    }
+
+    .installBtn:hover:not(:disabled) { transform: scale(1.06); }
+    .installBtn:disabled {
+        background: rgba(255,255,255,.12);
+        color: rgba(255,255,255,.4);
+        cursor: not-allowed;
+    }
+
+    .sellBtn {
+        flex-shrink: 0;
+        padding: 12px 18px;
+        border-radius: 12px;
+        font-weight: bold;
+        background: linear-gradient(135deg, #e74c3c, #a93226);
+        color: #fff;
+        white-space: nowrap;
+        transition: transform .15s;
+    }
+
+    .sellBtn:hover { transform: scale(1.06); }
+
+    .invActions {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        flex-shrink: 0;
+    }
+
+    /* ===== ТАБЛИЦА ЛИДЕРОВ ===== */
+    #boardScreen { padding-bottom: calc(40px + var(--safe-bottom)); }
+
+    .boardTitle {
+        font-size: 1.4rem;
+        font-weight: bold;
+        margin: 20px 0 4px;
+        text-align: center;
+        padding: 0 12px;
+    }
+
+    .boardSub {
+        font-size: .9rem;
+        opacity: .7;
+        text-align: center;
+        margin-bottom: 16px;
+        padding: 0 12px;
+    }
+
+    .boardTable {
+        width: min(560px, 94vw);
+        border-collapse: collapse;
+        background: linear-gradient(160deg, rgba(40,52,70,.7), rgba(22,30,44,.85));
+        border: 1px solid rgba(120,180,255,.2);
+        border-radius: 16px;
+        overflow: hidden;
+    }
+
+    .boardTable th, .boardTable td {
+        padding: 12px 14px;
+        text-align: left;
+        font-size: .95rem;
+        word-break: break-word;
+    }
+
+    .boardTable thead th {
+        background: rgba(45,90,142,.5);
+        color: #9fd0ff;
+        font-weight: bold;
+    }
+
+    .boardTable tbody tr {
+        border-top: 1px solid rgba(120,180,255,.12);
+    }
+
+    .boardTable .placeCol { width: 56px; font-weight: bold; color: #9fd0ff; }
+
+    .boardTable .moneyCol { text-align: right; color: #ffd700; font-weight: bold; white-space: nowrap; }
+
+    .boardTable tr.me {
+        background: rgba(255,215,0,.12);
+    }
+
+    .boardTable tr.me td:first-child { border-left: 3px solid #ffd700; }
+
+    .boardEmpty {
+        width: min(560px, 94vw);
+        text-align: center;
+        padding: 20px;
+        border-radius: 16px;
+        background: linear-gradient(160deg, rgba(40,52,70,.7), rgba(22,30,44,.85));
+        border: 1px solid rgba(120,180,255,.18);
+        color: rgba(232,234,240,.6);
+    }
+
+    /* ===== АДМИНКА ===== */
+    #adminScreen { padding-bottom: calc(40px + var(--safe-bottom)); }
+
+    .adminTitle {
+        font-size: 1.4rem;
+        font-weight: bold;
+        margin: 20px 0 4px;
+        text-align: center;
+        color: #e8a0b8;
+        padding: 0 12px;
+    }
+
+    .adminSub {
+        font-size: .9rem;
+        opacity: .7;
+        text-align: center;
+        margin-bottom: 16px;
+        padding: 0 12px;
+    }
+
+    .adminRow {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        padding: 14px 16px;
+        border-radius: 16px;
+        background: linear-gradient(160deg, rgba(40,52,70,.7), rgba(22,30,44,.85));
+        border: 1px solid rgba(155,89,182,.3);
+        flex-wrap: wrap;
+    }
+
+    .adminInfo { flex: 1; min-width: 100%; }
+
+    .adminInfoName {
+        font-weight: bold;
+        font-size: 1.05rem;
+        word-break: break-word;
+    }
+
+    .adminInfoStats {
+        font-size: .85rem;
+        color: #7ec8ff;
+        margin-top: 3px;
+    }
+
+    .adminInfoMoney {
+        font-size: .85rem;
+        color: #ffd700;
+        margin-top: 3px;
+        font-weight: bold;
+    }
+
+    .adminActions {
+        display: flex;
+        gap: 8px;
+        flex-shrink: 0;
+        flex-wrap: wrap;
+        width: 100%;
+    }
+
+    .adminActions button { flex: 1; min-width: 140px; }
+
+    .viewFarmBtn {
+        padding: 12px 18px;
+        border-radius: 12px;
+        font-weight: bold;
+        background: linear-gradient(135deg, #2d5a8e, #1b3a5c);
+        color: #fff;
+        white-space: nowrap;
+    }
+
+    .viewFarmBtn:hover { transform: scale(1.05); }
+
+    .deleteAccBtn {
+        padding: 12px 18px;
+        border-radius: 12px;
+        font-weight: bold;
+        background: linear-gradient(135deg, #e74c3c, #a93226);
+        color: #fff;
+        white-space: nowrap;
+    }
+
+    .deleteAccBtn:hover { transform: scale(1.05); }
+
+    /* ===== ТОСТ — растворяется на месте ===== */
+    #toast {
+        position: fixed;
+        left: 50%;
+        bottom: calc(26px + var(--safe-bottom));
+        transform: translateX(-50%);
+        padding: 13px 24px;
+        border-radius: 14px;
+        background: rgba(20,26,38,.95);
+        border: 1px solid rgba(120,180,255,.35);
+        font-weight: bold;
+        z-index: 30;
+        opacity: 0;
+        visibility: hidden;
+        transition: opacity .3s ease, visibility .3s ease;
+        max-width: 92vw;
+        text-align: center;
+    }
+
+    #toast.show {
+        opacity: 1;
+        visibility: visible;
+    }
+
+    /* ===== МОБИЛЬНАЯ АДАПТАЦИЯ ===== */
+    @media (max-width: 600px) {
+        /* шапка: компактнее и без наложений */
+        header {
+            padding: 8px 10px;
+            padding-top: calc(8px + var(--safe-top));
+            gap: 6px;
+        }
+
+        .backBtn {
+            padding: 10px 12px;
+            font-size: .9rem;
+        }
+
+        .wallet {
+            font-size: .98rem;
+            order: -1;
+            width: 100%;
+            text-align: center;
+        }
+
+        .headerBtns {
+            justify-content: space-between;
+            width: 100%;
+        }
+
+        .headerBtns .backBtn { flex: 1; text-align: center; }
+
+        /* карточки чуть уже, но читаемее */
+        .slots { grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); }
+
+        .itemIcon { font-size: 2rem; }
+
+        .shopItem { flex-wrap: wrap; gap: 10px; }
+        .itemInfo { min-width: 100%; }
+        .buyBtn, .ownedTag, .invActions { width: 100%; }
+        .buyBtn, .ownedTag { text-align: center; }
+
+        .invActions button { text-align: center; }
+
+        /* таблица лидеров компактнее */
+        .boardTable th, .boardTable td { padding: 10px 10px; font-size: .88rem; }
+
+        /* слоты фермы выше — кнопка «Убрать» не вылезает за рамку */
+        .slot { min-height: 104px; }
+
+        .collectBtn { width: min(340px, 92vw); padding: 16px 20px; }
+    }
+
+    /* совсем узкие экраны (iPhone SE и похожие) */
+    @media (max-width: 380px) {
+        .slots { grid-template-columns: 1fr; }
+        .slot { min-height: 96px; }
+        .gameLogo { letter-spacing: 1px; }
+        .authBox { padding: 22px 18px; }
+    }
+</style>
+</head>
+<body>
+
+<!-- ===== АВТОРИЗАЦИЯ ===== -->
+<div id="authScreen" class="screen active">
+    <div class="authBox">
+        <div class="authLogo">⛏️ МАЙНИНГОВАЯ ФЕРМА</div>
+        <div class="authSub">Войдите в аккаунт или зарегистрируйтесь</div>
+
+        <div class="authTabs">
+            <button class="authTab active" id="tabLogin" onclick="switchAuth('login')">Вход</button>
+            <button class="authTab" id="tabRegister" onclick="switchAuth('register')">Регистрация</button>
+        </div>
+
+        <div class="authField">
+            <label>Логин</label>
+            <input id="authLogin" maxlength="20" autocomplete="username" placeholder="Логин">
+        </div>
+
+        <div class="authField">
+            <label>Пароль</label>
+            <input id="authPass" type="password" maxlength="40" autocomplete="current-password" placeholder="Пароль">
+        </div>
+
+        <div class="authField authConfirmField" id="confirmField">
+            <label>Повторите пароль</label>
+            <input id="authPass2" type="password" maxlength="40" autocomplete="new-password" placeholder="Ещё раз пароль">
+        </div>
+
+        <div class="authError" id="authError"></div>
+
+        <button class="authBtn" id="authBtn" onclick="submitAuth()">Войти</button>
+
+        <button class="guestLink" onclick="playAsGuest()">Играть без регистрации</button>
+    </div>
+</div>
+
+<!-- ===== ГЛАВНОЕ МЕНЮ ===== -->
+<div id="menuScreen" class="screen">
+    <div class="gameLogo">⛏️ МАЙНИНГОВАЯ ФЕРМА</div>
+    <div class="playerGreet">Игрок: <b id="playerName">—</b><span class="adminBadge" id="adminBadge" style="display:none">АДМИН</span></div>
+    <div class="gameSub">От одного слабого ПК до целой фермы видеокарт</div>
+    <button class="menuBtn main" onclick="startGame()">▶ Играть</button>
+    <button class="menuBtn" onclick="showScreen('shopScreen')">🛒 Магазин</button>
+    <button class="menuBtn" onclick="showScreen('invScreen')">🎒 Инвентарь <span class="invCount" id="invCount">0</span></button>
+    <button class="menuBtn" onclick="showScreen('boardScreen')">🏆 Лидеры</button>
+    <button class="menuBtn admin" id="adminBtn" onclick="showScreen('adminScreen')">🛡 Админка</button>
+    <button class="menuBtn logout" onclick="logout()">🚪 Выйти из аккаунта</button>
+</div>
+
+<!-- ===== ФЕРМА ===== -->
+<div id="farmScreen" class="screen">
+    <header>
+        <div class="headerBtns">
+            <button class="backBtn" onclick="showScreen('menuScreen')">☰ Меню</button>
+            <button class="backBtn" id="invFarmBtn" onclick="showScreen('invScreen')">🎒 <span id="invCountFarm">0</span></button>
+            <button class="backBtn" onclick="showScreen('shopScreen')">🛒</button>
+        </div>
+        <div class="wallet">💰 <span id="walletFarm">0</span> ₽</div>
+    </header>
+
+    <div class="adminViewBanner" id="adminViewBanner" style="display:none">
+        🛡 Режим администратора: вы смотрите ферму <b id="adminViewName">—</b>.
+        Изменения не сохраняются.<br>
+        <button class="adminExitBtn" onclick="exitAdminView()">⬅ Вернуться в админку</button>
+    </div>
+
+    <div class="farmInfo">
+        <div class="infoChip">Скорость: <b id="hashTotal">0</b> MH/s</div>
+        <div class="infoChip">Доход: <b id="incomePerSec">0</b> ₽/сек</div>
+        <div class="infoChip">Накоплено: <b id="pendingFarm">0</b> ₽</div>
+    </div>
+
+    <div class="rackArea" id="rackArea"></div>
+
+    <button class="collectBtn" id="collectBtn" onclick="collectIncome()">🪙 Собрать доход</button>
+</div>
+
+<!-- ===== МАГАЗИН ===== -->
+<div id="shopScreen" class="screen">
+    <header>
+        <div class="headerBtns">
+            <button class="backBtn" onclick="showScreen('menuScreen')">☰ Меню</button>
+            <button class="backBtn" onclick="showScreen('invScreen')">🎒 <span id="invCountShop">0</span></button>
+        </div>
+        <div class="wallet">💰 <span id="walletShop">0</span> ₽</div>
+    </header>
+
+    <div class="shopTabs">
+        <button class="tabBtn active" data-tab="gpus" onclick="switchTab('gpus')">🎮 Видеокарты</button>
+        <button class="tabBtn" data-tab="gear" onclick="switchTab('gear')">🔧 Оборудование</button>
+    </div>
+
+    <div class="shopList" id="shopList"></div>
+</div>
+
+<!-- ===== ИНВЕНТАРЬ ===== -->
+<div id="invScreen" class="screen">
+    <header>
+        <div class="headerBtns">
+            <button class="backBtn" onclick="showScreen('menuScreen')">☰ Меню</button>
+            <button class="backBtn" onclick="showScreen('farmScreen')">⛏️ Ферма</button>
+        </div>
+        <div class="wallet">💰 <span id="walletInv">0</span> ₽</div>
+    </header>
+
+    <div class="shopList" id="invList" style="margin-top:16px;"></div>
+</div>
+
+<!-- ===== ТАБЛИЦА ЛИДЕРОВ ===== -->
+<div id="boardScreen" class="screen">
+    <header>
+        <div class="headerBtns">
+            <button class="backBtn" onclick="showScreen('menuScreen')">☰ Меню</button>
+        </div>
+        <div class="wallet">💰 <span id="walletBoard">0</span> ₽</div>
+    </header>
+
+    <div class="boardTitle">🏆 Таблица лидеров</div>
+    <div class="boardSub">Зарегистрированные игроки этого устройства по балансу</div>
+
+    <div id="boardContent"></div>
+</div>
+
+<!-- ===== АДМИНКА ===== -->
+<div id="adminScreen" class="screen">
+    <header>
+        <div class="headerBtns">
+            <button class="backBtn" onclick="showScreen('menuScreen')">☰ Меню</button>
+        </div>
+        <div class="wallet">💰 <span id="walletAdmin">0</span> ₽</div>
+    </header>
+
+    <div class="adminTitle">🛡 Панель администратора</div>
+    <div class="adminSub">Все игроки этого устройства: просмотр ферм и управление аккаунтами</div>
+
+    <div class="shopList" id="adminList"></div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+    // ================= НАСТРОЙКИ =================
+    const START_MONEY = 500;
+    const START_SLOTS = 2;   // слотов в самом начале
+    const HEAT_LIMIT = 100;  // нагрев: при переполнении карта приостанавливается
+    const SELL_RATE = 0.75;  // продажа карты: 75% от цены
+    const GUEST_NAME = 'Гость';
+    const ADMIN_NAME = 'cudee';  // логин администратора (без учёта регистра)
+
+    // ---- видеокарты ----
+    const GPUS = [
+        { id: 'gt710',   name: 'GT 710',         icon: '🎴', hash: 2,   earn: 1,   price: 100 },
+        { id: 'gt1030',  name: 'GT 1030',        icon: '🎴', hash: 5,   earn: 2,   price: 300 },
+        { id: 'gtx750',  name: 'GTX 750 Ti',     icon: '🎴', hash: 12,  earn: 3,   price: 700 },
+        { id: 'gtx960',  name: 'GTX 960',        icon: '🃏', hash: 20,  earn: 5,   price: 1000 },
+        { id: 'gtx1060', name: 'GTX 1060',       icon: '🃏', hash: 28,  earn: 8,   price: 2500 },
+        { id: 'rtx2060', name: 'RTX 2060',       icon: '🃏', hash: 45,  earn: 13,  price: 5000 },
+        { id: 'rtx3060', name: 'RTX 3060',       icon: '🃏', hash: 60,  earn: 20,  price: 10000 },
+        { id: 'rtx3070', name: 'RTX 3070',       icon: '💎', hash: 80,  earn: 28,  price: 17500 },
+        { id: 'rtx3080', name: 'RTX 3080',       icon: '💎', hash: 120, earn: 42,  price: 30000 },
+        { id: 'rtx4080', name: 'RTX 4080',       icon: '💎', hash: 180, earn: 60,  price: 50000 },
+        { id: 'rtx4090', name: 'RTX 4090',       icon: '🔥', hash: 260, earn: 90,  price: 90000 },
+        { id: 'titanx',  name: 'TITAN X Custom', icon: '👑', hash: 400, earn: 150, price: 175000 }
+    ];
+
+    // ---- оборудование ----
+    const GEAR = [
+        { id: 'shelf2',    icon: '🗄️', name: 'Стеллаж на 2 слота',        desc: 'Больше места для карт',            price: 1000,  effect: 'slots+2' },
+        { id: 'shelf4',    icon: '🏗️', name: 'Рейк на 4 слота',           desc: 'Серьёзная стойка для майнинга',    price: 5000,  effect: 'slots+4' },
+        { id: 'shelf8',    icon: '🏭', name: 'Ферма на 8 слотов',         desc: 'Настоящий майнинг-цех',            price: 20000, effect: 'slots+8' },
+        { id: 'shelf16',   icon: '🏢', name: 'Цех на 16 слотов',          desc: 'Промышленный масштаб',             price: 75000, effect: 'slots+16' },
+        { id: 'cooler',    icon: '❄️', name: 'Кулер Noctua',              desc: 'Карты греются медленнее',          price: 3000,  effect: 'cool20' },
+        { id: 'cooler2',   icon: '🌬️', name: 'Промышленный кондиционер',  desc: 'Ещё сильнее охлаждает ферму',      price: 15000, effect: 'cool30' },
+        { id: 'cooler3',   icon: '🧊', name: 'Жидкостное охлаждение',     desc: 'Карты почти не греются',           price: 45000, effect: 'cool50' },
+        { id: 'psu',       icon: '⚡', name: 'Мощный БП 2000W',           desc: 'Стабильное питание фермы',         price: 9000,  effect: 'boost10' },
+        { id: 'psu2',      icon: '🔋', name: 'Серверный БП Titan',        desc: 'Питание с запасом на вырост',      price: 45000, effect: 'boost25' },
+        { id: 'net',       icon: '🌐', name: 'Интернет 10 Гбит/с',        desc: 'Быстрая отправка результатов',     price: 20000, effect: 'boost15' },
+        { id: 'oc',        icon: '🔥', name: 'Разгон карт',               desc: '+30% к доходу, но нагрев в 1,5 раза быстрее', price: 12500, effect: 'oc' },
+        { id: 'farmboost', icon: '🤖', name: 'Автосборщик дохода',        desc: 'Доход собирается автоматически',   price: 40000, effect: 'auto' }
+    ];
+
+    const GPU_DESC = {
+        gt710:   'Самая дешёвая карта в магазине — первый шаг в бизнес',
+        gt1030:  'Бюджетная, но уже приносит заметный доход',
+        gtx750:  'Первый апгрейд для начинающего майнера',
+        gtx960:  'Проверенная временем рабочая лошадка',
+        gtx1060: 'Народный фаворит геймеров и майнеров',
+        rtx2060: 'Рай-трейсинг в подарок к хешрейту',
+        rtx3060: 'Оптимум по цене и производительности',
+        rtx3070: 'Золотая середина серьёзных ферм',
+        rtx3080: 'Мощь, которой хватит и на игры, и на крипту',
+        rtx4080: 'Новая архитектура, дикий хешрейт',
+        rtx4090: 'Флагман: считает быстрее, чем вы успеваете кликать',
+        titanx:  'Легендарный монстр из оверклокерского подполья'
+    };
+
+    // ================= СОСТОЯНИЕ =================
+    let currentUser = null;    // имя игрока или GUEST_NAME
+    let userKey = null;        // ключ сохранения текущего игрока
+    let isAdmin = false;       // флаг администратора
+    let viewMode = null;       // null или имя игрока, чью ферму смотрим в админке
+
+    let S = {
+        money: START_MONEY,
+        slots: START_SLOTS,
+        racks: [],        // массив длиной S.slots: null или {gpuId, accumulated, heat}
+        inventory: [],    // карты в инвентаре: [{gpuId, count}]
+        gear: [],
+        pending: 0,
+        collectTimer: 0
+    };
+
+    // ================= АВТОРИЗАЦИЯ =================
+    // простая хеш-функция для пароля (НЕ настоящая защита — игра локальная)
+    function simpleHash(str) {
+        let h1 = 0x811c9dc5, h2 = 0x1000193;
+        for (let i = 0; i < str.length; i++) {
+            const c = str.charCodeAt(i);
+            h1 = (h1 ^ c) * 0x01000193 >>> 0;
+            h2 = (h2 + c * (i + 7)) >>> 0;
+        }
+        return (h1.toString(16) + h2.toString(16)).padStart(16, '0');
+    }
+
+    function getAccounts() {
+        try { return JSON.parse(localStorage.getItem('mfAccounts') || '{}'); }
+        catch(e) { return {}; }
+    }
+
+    function saveAccounts(acc) {
+        try { localStorage.setItem('mfAccounts', JSON.stringify(acc)); } catch(e) {}
+    }
+
+    function switchAuth(mode) {
+        document.getElementById('tabLogin').classList.toggle('active', mode === 'login');
+        document.getElementById('tabRegister').classList.toggle('active', mode === 'register');
+        document.getElementById('confirmField').classList.toggle('visible', mode === 'register');
+        document.getElementById('authBtn').textContent = mode === 'login' ? 'Войти' : 'Зарегистрироваться';
+
+        // подсказка в поле логина зависит от режима
+        document.getElementById('authLogin').placeholder =
+            mode === 'login' ? 'Логин' : 'Придумайте логин';
+
+        document.getElementById('authError').textContent = '';
+        document.getElementById('authBtn').dataset.mode = mode;
+    }
+
+    function authError(msg) {
+        document.getElementById('authError').textContent = msg;
+    }
+
+    function submitAuth() {
+        const mode = document.getElementById('authBtn').dataset.mode || 'login';
+        const login = document.getElementById('authLogin').value.trim();
+        const pass = document.getElementById('authPass').value;
+        const pass2 = document.getElementById('authPass2').value;
+
+        if (login.length < 3) { authError('Логин — минимум 3 символа'); return; }
+        if (!/^[A-Za-zА-Яа-яЁё0-9_]+$/.test(login)) { authError('Логин: только буквы, цифры и _'); return; }
+        if (pass.length < 4) { authError('Пароль — минимум 4 символа'); return; }
+
+        const accs = getAccounts();
+
+        if (mode === 'register') {
+            if (pass !== pass2) { authError('Пароли не совпадают'); return; }
+            if (accs[login.toLowerCase()]) { authError('Такой логин уже занят'); return; }
+            accs[login.toLowerCase()] = { name: login, pass: simpleHash(pass) };
+            saveAccounts(accs);
+            enterGame(login);
+            toast('✅ Аккаунт создан — добро пожаловать, ' + login + '!');
+        } else {
+            const acc = accs[login.toLowerCase()];
+            if (!acc) { authError('Аккаунт не найден. Зарегистрируйтесь!'); return; }
+            if (acc.pass !== simpleHash(pass)) { authError('Неверный пароль'); return; }
+            enterGame(acc.name);
+            toast('👋 С возвращением, ' + acc.name + '!');
+        }
+    }
+
+    function playAsGuest() {
+        enterGame(GUEST_NAME);
+    }
+
+    function enterGame(name) {
+        currentUser = name;
+        userKey = name === GUEST_NAME ? 'miningFarm_guest' : 'miningFarm_' + name.toLowerCase();
+        isAdmin = name.toLowerCase() === ADMIN_NAME;
+        viewMode = null;
+        document.body.classList.remove('viewMode');
+
+        // загружаем сохранение этого игрока
+        S = {
+            money: START_MONEY,
+            slots: START_SLOTS,
+            racks: [],
+            inventory: [],
+            gear: [],
+            pending: 0,
+            collectTimer: 0
+        };
+        try {
+            const raw = localStorage.getItem(userKey);
+            if (raw) S = { ...S, ...JSON.parse(raw) };
+        } catch(e) {}
+
+        document.getElementById('playerName').textContent = name;
+        document.getElementById('adminBadge').style.display = isAdmin ? 'inline-block' : 'none';
+        document.getElementById('adminBtn').classList.toggle('visible', isAdmin);
+        showScreen('menuScreen');
+
+        if (isAdmin) toast('🛡 Вы вошли как администратор');
+    }
+
+    function logout() {
+        save();
+        currentUser = null;
+        userKey = null;
+        isAdmin = false;
+        viewMode = null;
+        document.body.classList.remove('viewMode');
+        document.getElementById('authLogin').value = '';
+        document.getElementById('authPass').value = '';
+        document.getElementById('authPass2').value = '';
+        authError('');
+        switchAuth('login');
+        showScreen('authScreen');
+        toast('Вы вышли из аккаунта. Прогресс сохранён.');
+    }
+
+    // ================= СОХРАНЕНИЕ =================
+    function save() {
+        // в режиме просмотра чужой фермы ничего не сохраняем
+        if (!userKey || viewMode) return;
+        try { localStorage.setItem(userKey, JSON.stringify(S)); } catch(e) {}
+    }
+
+    function normalizeRacks() {
+        while (S.racks.length < S.slots) S.racks.push(null);
+        S.racks.length = S.slots;
+    }
+
+    function invTotal() {
+        return S.inventory.reduce((s, i) => s + i.count, 0);
+    }
+
+    // ================= ЭКРАНЫ =================
+    function showScreen(id) {
+        document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+        document.getElementById(id).classList.add('active');
+        window.scrollTo(0, 0);
+        if (id === 'farmScreen') renderFarm();
+        if (id === 'shopScreen') renderShop();
+        if (id === 'invScreen') renderInventory();
+        if (id === 'boardScreen') renderBoard();
+        if (id === 'adminScreen') renderAdmin();
+        updateInvCount();
+    }
+
+    function startGame() {
+        if (!currentUser) { showScreen('authScreen'); return; }
+        normalizeRacks();
+        showScreen('farmScreen');
+    }
+
+    function switchTab(tab) {
+        document.querySelectorAll('.tabBtn').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
+        renderShop(tab);
+    }
+
+    function updateInvCount() {
+        const n = invTotal();
+        ['invCount', 'invCountFarm', 'invCountShop'].forEach(id => {
+            const el = document.getElementById(id);
+            if (el) el.textContent = n;
+        });
+        const canInstall = n > 0 && S.racks.some(r => !r);
+        const farmBtn = document.getElementById('invFarmBtn');
+        if (farmBtn) farmBtn.classList.toggle('pulse', canInstall);
+    }
+
+    // ================= ПОДСЧЁТЫ =================
+    function gearHas(id) { return S.gear.includes(id); }
+
+    function coolingFactor() {
+        let f = 1;
+        if (gearHas('cooler')) f *= 0.8;
+        if (gearHas('cooler2')) f *= 0.7;
+        if (gearHas('cooler3')) f *= 0.5;
+        if (gearHas('oc')) f *= 1.5;
+        return f;
+    }
+
+    function incomeBoost() {
+        let b = 1;
+        if (gearHas('psu')) b += 0.10;
+        if (gearHas('net')) b += 0.15;
+        if (gearHas('psu2')) b += 0.25;
+        if (gearHas('oc')) b += 0.30;
+        return b;
+    }
+
+    function totalHash() {
+        return S.racks.reduce((s, r) => {
+            if (!r) return s;
+            const g = GPUS.find(x => x.id === r.gpuId);
+            return s + (g ? g.hash : 0);
+        }, 0);
+    }
+
+    function incomePerSec() {
+        let sum = 0;
+        for (const r of S.racks) {
+            if (!r) continue;
+            const g = GPUS.find(x => x.id === r.gpuId);
+            if (g && r.heat < HEAT_LIMIT) sum += g.earn;
+        }
+        return sum * incomeBoost();
+    }
+
+    // ================= РЕНДЕР ФЕРМЫ =================
+    function renderFarm() {
+        document.getElementById('walletFarm').textContent = fmt(S.money);
+        document.getElementById('hashTotal').textContent = fmt(totalHash());
+        document.getElementById('incomePerSec').textContent = fmt(incomePerSec());
+        document.getElementById('pendingFarm').textContent = fmt(S.pending);
+
+        // баннер режима просмотра чужой фермы
+        const banner = document.getElementById('adminViewBanner');
+        banner.style.display = viewMode ? 'block' : 'none';
+        if (viewMode) document.getElementById('adminViewName').textContent = viewMode;
+
+        const area = document.getElementById('rackArea');
+        area.innerHTML = '';
+
+        const rackCount = Math.max(1, Math.ceil(S.slots / 4));
+        let slotIndex = 0;
+
+        for (let r = 0; r < rackCount; r++) {
+            const rack = document.createElement('div');
+            rack.className = 'rack';
+            const slotsInRack = Math.min(4, S.slots - r * 4);
+
+            const title = document.createElement('div');
+            title.className = 'rackTitle';
+            title.innerHTML = '<span>🗄️ Стеллаж ' + (r + 1) + '</span><span>' + slotsInRack + ' слотов</span>';
+            rack.appendChild(title);
+
+            const slotsDiv = document.createElement('div');
+            slotsDiv.className = 'slots';
+
+            for (let i = 0; i < slotsInRack; i++) {
+                const cell = S.racks[slotIndex];
+                const slot = document.createElement('div');
+                const idx = slotIndex;
+                slot.className = 'slot' + (cell ? ' filled' : '');
+
+                if (cell) {
+                    const g = GPUS.find(x => x.id === cell.gpuId);
+                    const unclaimed = cell.accumulated >= 1
+                        ? '<div class="invHint">🪙 накоплено: ' + fmt(cell.accumulated) + ' ₽</div>'
+                        : '';
+                    const overheated = cell.heat >= HEAT_LIMIT
+                        ? '<div class="removeHint">🔥 Перегрев — соберите доход!</div>'
+                        : '';
+
+                    if (viewMode) {
+                        // режим просмотра: без кнопки «Убрать» и без подсказки
+                        slot.innerHTML =
+                            '<div class="gpuName">' + g.icon + ' ' + g.name + '</div>' +
+                            '<div class="gpuHash">' + g.hash + ' MH/s</div>' +
+                            '<div class="gpuEarn">' + fmt(g.earn * incomeBoost()) + ' ₽/сек</div>' +
+                            '<div class="heatBar"><div class="heatFill" style="width:' +
+                            Math.min(100, cell.heat) + '%"></div></div>' +
+                            unclaimed + overheated;
+                        slot.onclick = null;
+                        slot.style.cursor = 'default';
+                    } else {
+                        slot.innerHTML =
+                            '<div class="gpuName">' + g.icon + ' ' + g.name + '</div>' +
+                            '<div class="gpuHash">' + g.hash + ' MH/s</div>' +
+                            '<div class="gpuEarn">' + fmt(g.earn * incomeBoost()) + ' ₽/сек</div>' +
+                            '<div class="heatBar"><div class="heatFill" style="width:' +
+                            Math.min(100, cell.heat) + '%"></div></div>' +
+                            unclaimed + overheated +
+                            '<button class="removeBtn">🗑 Убрать</button>' +
+                            '<div class="removeHint">нажмите на карту, чтобы убрать</div>';
+
+                        // первый клик по карте — показать кнопку «Убрать»
+                        slot.onclick = () => {
+                            slot.classList.toggle('showRemove');
+                        };
+
+                        const rmBtn = slot.querySelector('.removeBtn');
+                        rmBtn.onclick = (e) => {
+                            e.stopPropagation();
+                            removeFromSlot(idx);
+                        };
+                    }
+                } else {
+                    const hasInv = invTotal() > 0;
+                    slot.innerHTML =
+                        '<div style="font-size:1.6rem">➕</div>Пустой слот' +
+                        (hasInv && !viewMode ? '<div class="invHint">установите из инвентаря</div>' : '');
+                }
+                slotsDiv.appendChild(slot);
+                slotIndex++;
+            }
+
+            rack.appendChild(slotsDiv);
+            area.appendChild(rack);
+        }
+
+        const btn = document.getElementById('collectBtn');
+        if (S.pending >= 1 && !viewMode) btn.classList.add('pulse');
+        else btn.classList.remove('pulse');
+    }
+
+    function fmt(n) {
+        if (n >= 1000000) return (n / 1000000).toFixed(2) + ' млн';
+        if (n >= 10000) return Math.round(n).toLocaleString('ru-RU');
+        return Math.floor(n).toLocaleString('ru-RU');
+    }
+
+    // ================= ИГРОВОЙ ТИК =================
+    setInterval(() => {
+        if (!currentUser || viewMode) return;
+        if (!document.getElementById('farmScreen').classList.contains('active') &&
+            !document.getElementById('shopScreen').classList.contains('active')) return;
+
+        S.collectTimer++;
+        const boost = incomeBoost();
+        const heatRate = 1.2 * coolingFactor();
+
+        for (const r of S.racks) {
+            if (!r) continue;
+            if (r.heat < HEAT_LIMIT) {
+                const g = GPUS.find(x => x.id === r.gpuId);
+                if (g) {
+                    r.accumulated += g.earn * boost;
+                    r.heat += heatRate;
+                }
+            } else {
+                r.heat = Math.min(HEAT_LIMIT + 20, r.heat + 0.4);
+            }
+        }
+
+        if (gearHas('farmboost')) {
+            const total = S.racks.reduce((s, r) => s + (r ? r.accumulated : 0), 0);
+            if (total > 0) {
+                S.money += total;
+                S.racks.forEach(r => { if (r) { r.accumulated = 0; r.heat = 0; } });
+            }
+        }
+
+        if (document.getElementById('farmScreen').classList.contains('active')) {
+            document.getElementById('walletFarm').textContent = fmt(S.money);
+            document.getElementById('pendingFarm').textContent = fmt(S.pending + S.racks.reduce((s, r) => s + (r ? r.accumulated : 0), 0));
+            document.getElementById('incomePerSec').textContent = fmt(incomePerSec());
+        }
+        save();
+    }, 1000);
+
+    // ================= СБОР ДОХОДА =================
+    function collectIncome() {
+        if (viewMode) return;
+        let total = 0;
+        S.racks.forEach(r => {
+            if (r) { total += r.accumulated; r.accumulated = 0; r.heat = 0; }
+        });
+        if (total <= 0) {
+            toast('Накопилось 0 ₽ — подождите немного ⏳');
+            return;
+        }
+        S.money += total;
+        const btn = document.getElementById('collectBtn');
+        const rect = btn.getBoundingClientRect();
+        const coin = document.createElement('div');
+        coin.className = 'floatCoin';
+        coin.textContent = '+' + fmt(total) + ' ₽';
+        coin.style.left = (rect.left + rect.width / 2 - 30) + 'px';
+        coin.style.top = (rect.top - 10) + 'px';
+        document.body.appendChild(coin);
+        setTimeout(() => coin.remove(), 1000);
+
+        renderFarm();
+        save();
+    }
+
+    // ================= РЕНДЕР МАГАЗИНА =================
+    function renderShop(tab = 'gpus') {
+        document.getElementById('walletShop').textContent = fmt(S.money);
+        updateInvCount();
+        const list = document.getElementById('shopList');
+        list.innerHTML = '';
+
+        if (tab === 'gpus') {
+            GPUS.forEach(g => {
+                const row = document.createElement('div');
+                row.className = 'shopItem';
+
+                const inInv = S.inventory.find(i => i.gpuId === g.id);
+                row.innerHTML =
+                    '<div class="itemIcon">' + g.icon + '</div>' +
+                    '<div class="itemInfo">' +
+                        '<div class="itemName">' + g.name + '</div>' +
+                        '<div class="itemDesc">' + GPU_DESC[g.id] + '</div>' +
+                        '<div class="itemStats">' + g.hash + ' MH/s • ' + g.earn + ' ₽/сек</div>' +
+                        (inInv ? '<div class="invHint">🎒 В инвентаре: ' + inInv.count + ' шт. — установите их на ферме</div>' : '') +
+                    '</div>';
+
+                const btn = document.createElement('button');
+                btn.className = 'buyBtn';
+                if (viewMode) {
+                    btn.textContent = 'Просмотр';
+                    btn.disabled = true;
+                } else if (S.money < g.price) {
+                    btn.textContent = fmt(g.price) + ' ₽';
+                    btn.disabled = true;
+                } else {
+                    btn.textContent = 'Купить — ' + fmt(g.price) + ' ₽';
+                    btn.onclick = () => buyGpu(g);
+                }
+                row.appendChild(btn);
+                list.appendChild(row);
+            });
+        } else {
+            GEAR.forEach(item => {
+                const row = document.createElement('div');
+                row.className = 'shopItem';
+                row.innerHTML =
+                    '<div class="itemIcon">' + item.icon + '</div>' +
+                    '<div class="itemInfo">' +
+                        '<div class="itemName">' + item.name + '</div>' +
+                        '<div class="itemDesc">' + item.desc + '</div>' +
+                        '<div class="itemStats">' + gearEffectText(item) + '</div>' +
+                    '</div>';
+
+                if (viewMode) {
+                    const tag = document.createElement('div');
+                    tag.className = 'ownedTag';
+                    tag.textContent = gearHas(item.id) ? '✓ Установлено' : '—';
+                    row.appendChild(tag);
+                } else if (gearHas(item.id)) {
+                    const tag = document.createElement('div');
+                    tag.className = 'ownedTag';
+                    tag.textContent = '✓ Установлено';
+                    row.appendChild(tag);
+                } else {
+                    const btn = document.createElement('button');
+                    btn.className = 'buyBtn';
+                    if (S.money >= item.price) {
+                        btn.textContent = 'Купить — ' + fmt(item.price) + ' ₽';
+                        btn.onclick = () => buyGear(item);
+                    } else {
+                        btn.textContent = fmt(item.price) + ' ₽';
+                        btn.disabled = true;
+                    }
+                    row.appendChild(btn);
+                }
+                list.appendChild(row);
+            });
+        }
+    }
+
+    function gearEffectText(item) {
+        switch (item.effect) {
+            case 'cool20':  return 'Нагрев: −20%';
+            case 'cool30':  return 'Нагрев: −30%';
+            case 'cool50':  return 'Нагрев: −50%';
+            case 'boost10': return 'Доход: +10%';
+            case 'boost15': return 'Доход: +15%';
+            case 'boost25': return 'Доход: +25%';
+            case 'oc':      return 'Доход: +30% • Нагрев: +50%';
+            case 'auto':    return 'Сбор: автоматический';
+            default:        return 'Слоты: +' + item.effect.replace('slots+', '');
+        }
+    }
+
+    // ================= ПОКУПКИ =================
+    function buyGpu(g) {
+        if (viewMode) return;
+        if (S.money < g.price) { toast('Не хватает денег 💸'); return; }
+        S.money -= g.price;
+
+        const entry = S.inventory.find(i => i.gpuId === g.id);
+        if (entry) entry.count++;
+        else S.inventory.push({ gpuId: g.id, count: 1 });
+
+        toast('🎒 ' + g.name + ' — в инвентаре! Установите её на ферме.');
+        updateInvCount();
+        save();
+        if (document.getElementById('shopScreen').classList.contains('active')) renderShop('gpus');
+    }
+
+    function buyGear(item) {
+        if (viewMode) return;
+        if (S.money < item.price) { toast('Не хватает денег 💸'); return; }
+        if (item.effect.startsWith('slots+')) {
+            S.slots += parseInt(item.effect.replace('slots+', ''), 10);
+            normalizeRacks();
+        }
+        S.gear.push(item.id);
+        S.money -= item.price;
+        toast(item.icon + ' ' + item.name + ' — установлено!');
+        renderShop('gear');
+        save();
+    }
+
+    // ================= СНЯТИЕ КАРТЫ СО СЛОТА =================
+    function removeFromSlot(slotIndex) {
+        if (viewMode) return;
+        const cell = S.racks[slotIndex];
+        if (!cell) return;
+        const g = GPUS.find(x => x.id === cell.gpuId);
+
+        // накопленный, но не собранный доход сразу зачисляем на счёт
+        if (cell.accumulated > 0) S.money += cell.accumulated;
+
+        const entry = S.inventory.find(i => i.gpuId === cell.gpuId);
+        if (entry) entry.count++;
+        else S.inventory.push({ gpuId: cell.gpuId, count: 1 });
+
+        S.racks[slotIndex] = null;
+
+        toast('🎒 ' + g.name + ' убрана в инвентарь' +
+            (cell.accumulated > 0 ? ' • +' + fmt(cell.accumulated) + ' ₽' : ''));
+        renderFarm();
+        updateInvCount();
+        save();
+    }
+
+    // ================= ИНВЕНТАРЬ =================
+    function renderInventory() {
+        document.getElementById('walletInv').textContent = fmt(S.money);
+        updateInvCount();
+
+        const list = document.getElementById('invList');
+        list.innerHTML = '';
+
+        if (!S.inventory.length) {
+            list.innerHTML = '<div class="shopItem" style="justify-content:center;color:rgba(232,234,240,.6)">🎒 Инвентарь пуст. Купите видеокарту в магазине — она появится здесь.</div>';
+            return;
+        }
+
+        const freeSlots = S.racks.filter(r => !r).length;
+
+        S.inventory.forEach((entry, idx) => {
+            const g = GPUS.find(x => x.id === entry.gpuId);
+            const row = document.createElement('div');
+            row.className = 'shopItem' + (viewMode ? '' : ' invItem');
+            row.innerHTML =
+                '<div class="itemIcon">' + g.icon + '</div>' +
+                '<div class="itemInfo">' +
+                    '<div class="itemName">' + g.name + (entry.count > 1 ? ' ×' + entry.count : '') + '</div>' +
+                    '<div class="itemDesc">' + GPU_DESC[g.id] + '</div>' +
+                    '<div class="itemStats">' + g.hash + ' MH/s • ' + g.earn + ' ₽/сек • продажа: ' + fmt(g.price * SELL_RATE) + ' ₽</div>' +
+                    (viewMode ? '' : '<div class="invHint">' + (freeSlots > 0 ? 'Свободных слотов: ' + freeSlots + ' — нажмите, чтобы установить' : 'Свободных слотов нет — купите стеллаж') + '</div>') +
+                '</div>';
+
+            if (!viewMode && freeSlots > 0) {
+                row.onclick = () => installFromInventory(idx);
+            }
+
+            const actions = document.createElement('div');
+            actions.className = 'invActions';
+
+            const install = document.createElement('button');
+            install.className = 'installBtn';
+            if (viewMode) {
+                install.textContent = 'Просмотр';
+                install.disabled = true;
+            } else if (freeSlots === 0) {
+                install.textContent = 'Нет слота';
+                install.disabled = true;
+            } else {
+                install.textContent = '⚙️ Установить';
+                install.onclick = (e) => { e.stopPropagation(); installFromInventory(idx); };
+            }
+            actions.appendChild(install);
+
+            if (!viewMode) {
+                const sell = document.createElement('button');
+                sell.className = 'sellBtn';
+                sell.textContent = '💰 Продать — ' + fmt(g.price * SELL_RATE) + ' ₽';
+                sell.onclick = (e) => { e.stopPropagation(); sellFromInventory(idx, e); };
+                actions.appendChild(sell);
+            }
+
+            row.appendChild(actions);
+            list.appendChild(row);
+        });
+    }
+
+    function installFromInventory(idx) {
+        if (viewMode) return;
+        const entry = S.inventory[idx];
+        if (!entry) return;
+        const freeIdx = S.racks.findIndex(r => !r);
+        if (freeIdx === -1) { toast('Нет свободных слотов 🔧'); return; }
+
+        const g = GPUS.find(x => x.id === entry.gpuId);
+        S.racks[freeIdx] = { gpuId: entry.gpuId, accumulated: 0, heat: 0 };
+        entry.count--;
+        if (entry.count <= 0) S.inventory.splice(idx, 1);
+
+        toast('⚙️ ' + g.name + ' установлена в слот — начала работать!');
+        renderInventory();
+        updateInvCount();
+        save();
+    }
+
+    function sellFromInventory(idx, ev) {
+        if (viewMode) return;
+        const entry = S.inventory[idx];
+        if (!entry) return;
+        const g = GPUS.find(x => x.id === entry.gpuId);
+        const price = Math.floor(g.price * SELL_RATE);
+
+        S.money += price;
+        entry.count--;
+        if (entry.count <= 0) S.inventory.splice(idx, 1);
+
+        const rect = ev.currentTarget.getBoundingClientRect();
+        const coin = document.createElement('div');
+        coin.className = 'floatCoin';
+        coin.textContent = '+' + fmt(price) + ' ₽';
+        coin.style.left = (rect.left + rect.width / 2 - 30) + 'px';
+        coin.style.top = (rect.top - 10) + 'px';
+        document.body.appendChild(coin);
+        setTimeout(() => coin.remove(), 1000);
+
+        toast('💰 ' + g.name + ' продана за ' + fmt(price) + ' ₽');
+        renderInventory();
+        updateInvCount();
+        save();
+    }
+
+    // ================= ТАБЛИЦА ЛИДЕРОВ =================
+    function renderBoard() {
+        document.getElementById('walletBoard').textContent = fmt(S.money);
+
+        const box = document.getElementById('boardContent');
+        const players = [];
+
+        // только зарегистрированные аккаунты — гость в рейтинг не попадает
+        const accs = getAccounts();
+        Object.keys(accs).forEach(loginKey => {
+            const key = 'miningFarm_' + loginKey;
+            try {
+                const raw = localStorage.getItem(key);
+                if (raw) {
+                    const data = JSON.parse(raw);
+                    players.push({ name: accs[loginKey].name, money: data.money || 0 });
+                }
+            } catch(e) {}
+        });
+
+        // если активный игрок зарегистрирован — берём его свежий баланс
+        if (currentUser && currentUser !== GUEST_NAME) {
+            const fresh = players.find(p => p.name === currentUser);
+            if (fresh) fresh.money = S.money;
+        }
+
+        if (!players.length) {
+            box.innerHTML = '<div class="boardEmpty">Пока никто не играл. Станьте первым в таблице! 🏆</div>';
+            return;
+        }
+
+        // сортировка: чем больше денег, тем выше место
+        players.sort((a, b) => b.money - a.money);
+
+        const medals = ['🥇', '🥈', '🥉'];
+
+        let html =
+            '<table class="boardTable">' +
+            '<thead><tr><th class="placeCol">#</th><th>Игрок</th><th class="moneyCol">Баланс</th></tr></thead>' +
+            '<tbody>';
+
+        players.forEach((p, i) => {
+            const place = medals[i] || (i + 1);
+            const me = p.name === currentUser ? ' me' : '';
+            html +=
+                '<tr class="' + (me ? 'me' : '') + '">' +
+                '<td class="placeCol">' + place + '</td>' +
+                '<td>' + p.name + (me ? ' (вы)' : '') + '</td>' +
+                '<td class="moneyCol">' + fmt(p.money) + ' ₽</td>' +
+                '</tr>';
+        });
+
+        html += '</tbody></table>';
+        box.innerHTML = html;
+    }
+
+    // ================= АДМИНКА =================
+    function renderAdmin() {
+        document.getElementById('walletAdmin').textContent = fmt(S.money);
+
+        const list = document.getElementById('adminList');
+        list.innerHTML = '';
+
+        const accs = getAccounts();
+        const keys = Object.keys(accs);
+
+        if (!keys.length) {
+            list.innerHTML = '<div class="shopItem" style="justify-content:center;color:rgba(232,234,240,.6)">🛡 Зарегистрированных аккаунтов нет.</div>';
+            return;
+        }
+
+        keys.forEach(loginKey => {
+            const acc = accs[loginKey];
+            const key = 'miningFarm_' + loginKey;
+            let data = null;
+            try {
+                const raw = localStorage.getItem(key);
+                if (raw) data = JSON.parse(raw);
+            } catch(e) {}
+
+            const money = data ? (data.money || 0) : 0;
+            const slots = data ? (data.slots || 0) : 0;
+            const installed = data && Array.isArray(data.racks) ? data.racks.filter(r => r).length : 0;
+            const invCount = data && Array.isArray(data.inventory) ? data.inventory.reduce((s, i) => s + i.count, 0) : 0;
+
+            const row = document.createElement('div');
+            row.className = 'adminRow';
+            row.innerHTML =
+                '<div class="adminInfo">' +
+                    '<div class="adminInfoName">👤 ' + acc.name +
+                        (loginKey === ADMIN_NAME ? ' <span class="adminBadge">АДМИН</span>' : '') + '</div>' +
+                    '<div class="adminInfoStats">🗄 Слотов: ' + slots + ' • Карт установлено: ' + installed + ' • В инвентаре: ' + invCount + '</div>' +
+                    '<div class="adminInfoMoney">💰 Баланс: ' + fmt(money) + ' ₽</div>' +
+                '</div>';
+
+            const actions = document.createElement('div');
+            actions.className = 'adminActions';
+
+            // кнопка просмотра фермы
+            const view = document.createElement('button');
+            view.className = 'viewFarmBtn';
+            view.textContent = '👁 Посмотреть ферму';
+            view.onclick = () => enterAdminView(loginKey);
+            actions.appendChild(view);
+
+            // кнопка удаления аккаунта (нельзя удалить самого себя)
+            if (loginKey !== ADMIN_NAME) {
+                const del = document.createElement('button');
+                del.className = 'deleteAccBtn';
+                del.textContent = '🗑 Удалить аккаунт';
+                del.onclick = () => deleteAccount(loginKey, acc.name);
+                actions.appendChild(del);
+            }
+
+            row.appendChild(actions);
+            list.appendChild(row);
+        });
+    }
+
+    // просмотр фермы игрока в защищённом режиме
+    function enterAdminView(loginKey) {
+        const accs = getAccounts();
+        if (!accs[loginKey]) { toast('Аккаунт уже удалён'); renderAdmin(); return; }
+
+        // сначала сохраняем свою ферму
+        save();
+
+        // загружаем чужое сохранение
+        let data = null;
+        try {
+            const raw = localStorage.getItem('miningFarm_' + loginKey);
+            if (raw) data = JSON.parse(raw);
+        } catch(e) {}
+
+        S = {
+            money: START_MONEY,
+            slots: START_SLOTS,
+            racks: [],
+            inventory: [],
+            gear: [],
+            pending: 0,
+            collectTimer: 0,
+            ...(data || {})
+        };
+
+        viewMode = accs[loginKey].name;
+        document.body.classList.add('viewMode');
+        showScreen('farmScreen');
+        toast('🛡 Просмотр фермы: ' + accs[loginKey].name);
+    }
+
+    // выход из режима просмотра — возвращаем свою ферму
+    function exitAdminView() {
+        viewMode = null;
+        document.body.classList.remove('viewMode');
+
+        // перезагружаем своё сохранение
+        S = {
+            money: START_MONEY,
+            slots: START_SLOTS,
+            racks: [],
+            inventory: [],
+            gear: [],
+            pending: 0,
+            collectTimer: 0
+        };
+        try {
+            const raw = localStorage.getItem(userKey);
+            if (raw) S = { ...S, ...JSON.parse(raw) };
+        } catch(e) {}
+
+        normalizeRacks();
+        showScreen('adminScreen');
+        toast('🛡 Вернулись к своей ферме');
+    }
+
+    // удаление аккаунта
+    function deleteAccount(loginKey, name) {
+        if (loginKey === ADMIN_NAME) return;
+        if (!confirm('Удалить аккаунт «' + name + '» вместе со всей фермой?\nЭто действие нельзя отменить!')) return;
+
+        const accs = getAccounts();
+        delete accs[loginKey];
+        saveAccounts(accs);
+
+        try { localStorage.removeItem('miningFarm_' + loginKey); } catch(e) {}
+
+        toast('🗑 Аккаунт «' + name + '» удалён');
+        renderAdmin();
+    }
+
+    // ================= ТОСТ =================
+    let toastTimer = null;
+    function toast(text) {
+        const el = document.getElementById('toast');
+        el.textContent = text;
+        el.classList.add('show');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => el.classList.remove('show'), 2200);
+    }
+
+    document.addEventListener('visibilitychange', () => {
+        if (!document.hidden && document.getElementById('farmScreen').classList.contains('active')) renderFarm();
+    });
+
+    // Enter в полях авторизации = нажатие кнопки
+    ['authLogin', 'authPass', 'authPass2'].forEach(id => {
+        document.getElementById(id).addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') submitAuth();
+        });
+    });
+
+    // фон: звёзды
+    for (let i = 0; i < 40; i++) {
+        const s = document.createElement('div');
+        s.className = 'star';
+        const size = 1 + Math.random() * 2;
+        s.style.width = size + 'px';
+        s.style.height = size + 'px';
+        s.style.left = Math.random() * 100 + 'vw';
+        s.style.top = Math.random() * 100 + 'vh';
+        s.style.animationDelay = (Math.random() * 3) + 's';
+        document.body.appendChild(s);
+    }
+</script>
+</body>
+</html>
